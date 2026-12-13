@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Throw Challenge</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #14213d; color: white; text-align: center; margin: 0; padding: 16px; }
+  main { max-width: 500px; margin: auto; }
+  #court { position: relative; height: 240px; background: #e8b77a; border-radius: 8px; overflow: hidden; }
+  #board { position: absolute; left: 89%; top: 40px; width: 8px; height: 80px; background: white; }
+  #rim { position: absolute; left: 77%; top: 100px; width: 12%; height: 6px; background: #c2410c; }
+  #ball { position: absolute; left: 8%; top: 190px; font-size: 36px; line-height: 1; }
+  #meter { position: relative; height: 28px; margin: 16px 0; background: #ddd; }
+  #zone { position: absolute; top: 0; bottom: 0; background: #22a55a; }
+  #marker { position: absolute; top: -4px; bottom: -4px; width: 5px; margin-left: -2px; background: black; }
+  button { font-size: 20px; padding: 12px 40px; border: 0; border-radius: 6px; background: #ff9f43; color: #14213d; cursor: pointer; }
+  a { color: #ffd29d; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Free Throw Challenge</h1>
+  <p>Press Shoot (or the space bar) when the line is in the green. Each make in a row speeds it up and shrinks the target.</p>
+  <div id="court">
+    <div id="board"></div>
+    <div id="rim"></div>
+    <div id="ball">🏀</div>
+  </div>
+  <div id="meter"><div id="zone"></div><div id="marker"></div></div>
+  <p id="score"></p>
+  <p id="message" aria-live="polite">You get 10 shots. Good luck!</p>
+  <button id="shoot">Shoot</button>
+  <p><a href="scratch.html">Back to my basketball page</a></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  let shots = 0, makes = 0, streak = 0, pos = 0, direction = 1, busy = false, last = 0;
+
+  const zoneWidth = () => Math.max(8, 24 - streak * 4);
+
+  function update() {
+    $("zone").style.width = zoneWidth() + "%";
+    $("zone").style.left = (50 - zoneWidth() / 2) + "%";
+    $("score").textContent = `Shots: ${shots}/10 | Makes: ${makes} | Streak: ${streak}`;
+  }
+
+  function move(time) {
+    const seconds = Math.min((time - last) / 1000, 0.05);
+    last = time;
+    if (!busy && shots < 10) {
+      pos += direction * (70 + streak * 15) * seconds;
+      if (pos >= 100) { pos = 100; direction = -1; }
+      if (pos <= 0) { pos = 0; direction = 1; }
+      $("marker").style.left = pos + "%";
+    }
+    requestAnimationFrame(move);
+  }
+
+  function shoot() {
+    if (busy) return;
+    if (shots === 10) {
+      shots = makes = streak = 0;
+      $("shoot").textContent = "Shoot";
+      $("message").textContent = "New game!";
+      update();
+      return;
+    }
+    busy = true;
+    const made = Math.abs(pos - 50) <= zoneWidth() / 2;
+    const end = made ? "80%" : pos < 50 ? "66%" : "90%";
+    $("message").textContent = "...";
+
+    const flight = $("ball").animate([
+      { left: "8%", top: "190px" },
+      { left: "45%", top: "10px" },
+      { left: end, top: "80px" },
+      { left: made ? "80%" : "60%", top: "190px" }
+    ], { duration: 1100 });
+
+    flight.onfinish = () => {
+      shots++;
+      if (made) { makes++; streak++; } else { streak = 0; }
+      $("message").textContent = made
+        ? (streak >= 3 ? "You're on fire! 🔥" : "Swish!")
+        : (pos < 50 ? "Too short!" : "Too long!");
+      if (shots === 10) {
+        $("message").textContent = `Game over: you made ${makes} of 10.`;
+        $("shoot").textContent = "Play again";
+      }
+      update();
+      busy = false;
+    };
+  }
+
+  $("shoot").addEventListener("click", shoot);
+  document.addEventListener("keydown", e => {
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat) shoot();
+    }
+  });
+  update();
+  requestAnimationFrame(move);
+</script>
+</body>
+</html>
